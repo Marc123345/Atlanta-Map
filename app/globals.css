@@ -1,0 +1,174 @@
+/* Ported from the original single-file map, plus the outer-ring tier. */
+
+:root {
+  color-scheme: light;
+  --page:      #f9f9f7;
+  --surface:   #fcfcfb;
+  --ink:       #0b0b0b;
+  --ink-2:     #52514e;
+  --muted:     #898781;
+  --hairline:  #e1e0d9;
+  --border:    rgba(11,11,11,0.10);
+  --outer:     #8a6d3b;
+  --hm:        #898781;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page:      #0d0d0d;
+    --surface:   #1a1a19;
+    --ink:       #ffffff;
+    --ink-2:     #c3c2b7;
+    --muted:     #898781;
+    --hairline:  #2c2c2a;
+    --border:    rgba(255,255,255,0.10);
+    --outer:     #c39a55;
+  }
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--page);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+}
+
+header {
+  padding: 14px 20px 12px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface);
+  flex: 0 0 auto;
+}
+header h1 { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+header p  { font-size: 12.5px; color: var(--ink-2); margin-top: 3px; }
+
+.layout { flex: 1 1 auto; display: flex; min-height: 0; }
+
+#sidebar {
+  width: 340px; flex: 0 0 340px; overflow-y: auto;
+  background: var(--surface); border-right: 1px solid var(--hairline);
+  padding: 12px;
+}
+
+.view-toggle { display: flex; gap: 6px; margin-bottom: 4px; }
+.view-toggle button {
+  flex: 1 1 auto; padding: 7px 10px; font: inherit; font-size: 12px; font-weight: 600;
+  color: var(--ink-2); background: var(--surface); cursor: pointer;
+  border: 1px solid var(--border); border-radius: 999px;
+}
+.view-toggle button.on { color: var(--ink); border-color: var(--ink-2); }
+
+.card {
+  border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px 12px 10px; margin-bottom: 10px;
+  cursor: pointer; transition: box-shadow .15s, border-color .15s;
+  background: var(--surface);
+}
+.card:hover { box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
+.card.active { border-color: var(--ink-2); box-shadow: 0 2px 10px rgba(0,0,0,0.10); }
+
+.card-head { display: flex; align-items: center; gap: 9px; }
+.badge {
+  width: 22px; height: 22px; border-radius: 50%; flex: 0 0 22px;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 12px; font-weight: 700;
+}
+.badge.hm-badge { background: var(--hm); font-size: 11px; }
+.badge.outer-badge { background: var(--outer); font-size: 11px; }
+
+.card h2 { font-size: 13.5px; font-weight: 650; line-height: 1.25; }
+.dist { margin-left: auto; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.industry {
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--outer); font-weight: 650; margin-top: 7px;
+}
+.hook { font-size: 12px; color: var(--ink-2); margin-top: 6px; line-height: 1.45; }
+
+.stats { display: flex; gap: 14px; margin-top: 8px; }
+.stat .v { font-size: 13px; font-weight: 650; }
+.stat .k { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+
+.meta { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.5; display: none; }
+.card.active .meta { display: block; }
+.meta b { color: var(--ink-2); font-weight: 600; }
+
+.section-label {
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--muted); margin: 14px 4px 8px;
+}
+
+#map { flex: 1 1 auto; min-width: 0; background: var(--page); position: relative; }
+
+/* The legend is plain DOM rather than a Leaflet control — it never changes, so
+   it does not need to be rebuilt every time the map redraws. */
+.legend-fixed {
+  position: absolute; right: 10px; bottom: 10px; z-index: 1000;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: 10px 12px; font-size: 11.5px; color: var(--ink);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.10); line-height: 1.7;
+  pointer-events: none;
+}
+.legend-fixed .t { font-weight: 650; font-size: 11px; margin-bottom: 4px; }
+.legend-fixed .row { display: flex; align-items: center; gap: 7px; }
+.sw { width: 14px; height: 14px; border-radius: 4px; flex: 0 0 14px; }
+.sw.dash { background: transparent; border: 2px dashed var(--hm); border-radius: 50%; }
+.sw.outer-sw { background: var(--outer); border-radius: 50%; }
+
+.zone-label { background: transparent; border: none; box-shadow: none; }
+.zone-label .pin {
+  width: 26px; height: 26px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-weight: 700; font-size: 13px;
+  border: 2px solid rgba(255,255,255,0.9);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.35);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.zone-label .pin.outer { font-size: 12px; }
+
+.city-label {
+  background: transparent; border: none; box-shadow: none;
+  color: var(--ink-2); font-size: 10.5px; font-weight: 500;
+  white-space: nowrap; font-family: system-ui, sans-serif;
+}
+.hwy-label { color: var(--muted); font-size: 9.5px; font-weight: 600; letter-spacing: .03em; }
+.radius-label {
+  color: var(--outer); font-weight: 650; font-size: 11px; letter-spacing: .02em;
+}
+
+.leaflet-container {
+  background: var(--page);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.leaflet-popup-content-wrapper { border-radius: 10px; font-family: system-ui, sans-serif; }
+.leaflet-popup-content { margin: 12px 14px; font-size: 12.5px; line-height: 1.5; }
+.pop-title { font-weight: 650; font-size: 13.5px; margin-bottom: 4px; }
+.pop-sub { color: #52514e; font-size: 12px; margin-bottom: 6px; }
+.pop-zips { font-size: 11px; color: #898781; margin-top: 6px; }
+
+@media (max-width: 760px) {
+  .layout { flex-direction: column; }
+  #sidebar {
+    width: 100%; flex: 0 0 44%; border-right: none;
+    border-top: 1px solid var(--hairline); order: 2;
+  }
+  #map { flex: 1 1 56%; order: 1; }
+}
+
+/* The standing name under each outer-market circle. Transparent so it reads as
+   a map label rather than a tooltip that happens to be stuck open. */
+.leaflet-tooltip.outer-tip {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  color: var(--outer);
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.leaflet-tooltip.outer-tip::before { display: none; }
