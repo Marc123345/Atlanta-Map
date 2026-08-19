@@ -18,7 +18,6 @@ hijacks 5173, so nothing else should use it.
 | Path | What it is |
 | --- | --- |
 | `lib/zones.ts` | **The zone data — edit this to change what the map shows.** |
-| `lib/basemap.ts` | Interstate centrelines and reference town labels |
 | `lib/geo.ts` | Distance maths |
 | `components/LeadZoneMap.tsx` | The map and the sidebar |
 | `app/globals.css` | All styling, light and dark |
@@ -39,15 +38,15 @@ research job, and the shape of `OuterMarket` will need a `stats` field.
 
 ## Notes for whoever picks this up
 
-- **No tile server.** The basemap is drawn from coordinates in `lib/basemap.ts`.
-  Nothing here needs street-level detail, and a schematic map has no key to
-  expire, no attribution to keep right, and no request on every pan.
+- **Real Leaflet tiles** (CARTO Positron / Dark Matter, following the viewer's
+  theme). Streets, town names and interstates come from the basemap rather than
+  from coordinates kept by hand. The tiles are deliberately low-contrast so the
+  zone fills stay the loudest thing on the map. Attribution is required by the
+  tile terms — leave the control in place.
 - **Leaflet only loads in the browser**, inside an effect, because it touches
   `window` at import time. The page shell still server-renders.
 - **Cleanup only removes the map it created.** React mounts effects twice in
   development; clearing the ref unconditionally leaves a live map on screen with
   nothing pointing at it, and every later `flyTo` silently does nothing.
-- **Town labels hide below zoom 9** — at radius zoom a dozen of them stack on
-  top of Atlanta.
 - **Not indexed** (`robots: noindex, nofollow` in the layout) — the map names
   target accounts.

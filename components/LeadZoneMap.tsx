@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Map as LeafletMap, FeatureGroup } from 'leaflet'
 import { ATLANTA, HONORABLE, OUTER, RADIUS_MILES, ZONES } from '@/lib/zones'
-import { AIRPORT, CITY_LABELS, HIGHWAYS, HIGHWAY_LABELS } from '@/lib/basemap'
 import { milesLabel } from '@/lib/geo'
 
 const RANKS_LIGHT = ['#104281', '#1c5cab', '#2a78d6', '#5598e7', '#86b6ef']
@@ -56,13 +55,13 @@ export default function LeadZoneMap() {
         window.matchMedia('(prefers-color-scheme: dark)').matches
       const RANKS = isDark ? RANKS_DARK : RANKS_LIGHT
       const outerColor = isDark ? OUTER_COLOR_DARK : OUTER_COLOR
-      const hwy = isDark ? '#383835' : '#c3c2b7'
 
       const map = L.map(containerRef.current, {
         zoomControl: true,
         minZoom: 7,
-        maxZoom: 12,
-        attributionControl: false,
+        // Tiles carry real streets, so zooming to a single building is now
+        // worth allowing — you can read a roof at 16.
+        maxZoom: 16,
         // Roughly the 100-mile circle plus a margin, so the ring can never be
         // panned entirely off screen.
         maxBounds: [
@@ -73,38 +72,27 @@ export default function LeadZoneMap() {
       created = map
       mapRef.current = map
 
-      Object.values(HIGHWAYS).forEach((coords) => {
-        L.polyline(coords, { color: hwy, weight: 3, opacity: 0.9, interactive: false }).addTo(map)
-      })
+      // A real basemap: streets, town names and interstates come from the tiles
+      // rather than from coordinates kept by hand. Positron and Dark Matter are
+      // deliberately low-contrast, which matters here — the zone fills sit on
+      // top and have to stay the loudest thing on the map.
+      L.tileLayer(
+        isDark
+          ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+          : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+        {
+          subdomains: 'abcd',
+          maxZoom: 19,
+          attribution:
+            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+        }
+      ).addTo(map)
 
       const label = (className: string, html: string, lat: number, lng: number) =>
         L.marker([lat, lng], {
           icon: L.divIcon({ className, html, iconSize: undefined }),
           interactive: false,
         }).addTo(map)
-
-      HIGHWAY_LABELS.forEach(([n, lat, lng]) => label('city-label hwy-label', n, lat, lng))
-
-      // Town names are useful once you are inside the metro and pure clutter at
-      // radius zoom, where a dozen of them stack on top of Atlanta. They live in
-      // their own group that comes and goes with the zoom level.
-      const towns = L.layerGroup()
-      const town = (html: string, lat: number, lng: number) =>
-        L.marker([lat, lng], {
-          icon: L.divIcon({ className: 'city-label', html, iconSize: undefined }),
-          interactive: false,
-        }).addTo(towns)
-      CITY_LABELS.forEach(([n, lat, lng]) => town(n, lat, lng))
-      town(AIRPORT[0], AIRPORT[1], AIRPORT[2])
-
-      const TOWN_ZOOM = 9
-      const syncTowns = () => {
-        const on = map.getZoom() >= TOWN_ZOOM
-        if (on && !map.hasLayer(towns)) towns.addTo(map)
-        if (!on && map.hasLayer(towns)) towns.removeFrom(map)
-      }
-      map.on('zoomend', syncTowns)
-      syncTowns()
 
       // The service radius itself. Drawn first and left non-interactive so it
       // never swallows a click meant for a zone underneath it.
