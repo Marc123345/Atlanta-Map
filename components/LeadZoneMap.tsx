@@ -73,19 +73,40 @@ export default function LeadZoneMap() {
       mapRef.current = map
 
       // A real basemap: streets, town names and interstates come from the tiles
-      // rather than from coordinates kept by hand. Positron and Dark Matter are
-      // deliberately low-contrast, which matters here — the zone fills sit on
-      // top and have to stay the loudest thing on the map.
+      // rather than from coordinates kept by hand. The style has to be
+      // deliberately low-contrast — the zone fills sit on top and have to stay
+      // the loudest thing on the map.
+      //
+      // This was CARTO Positron / Dark Matter. CARTO now gates those tiles and
+      // serves them stamped "API KEY REQUIRED" across every tile, which is what
+      // was showing on the live map. Esri's Canvas Light/Dark Gray are the same
+      // kind of muted grey basemap and need no key.
+      //
+      // Esri orders its path row-then-column, hence {z}/{y}/{x} rather than the
+      // usual {z}/{x}/{y}. Attribution is required and set below.
       L.tileLayer(
         isDark
-          ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-          : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+          ? 'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'
+          : 'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
         {
-          subdomains: 'abcd',
+          // Tiles run out past 18; upscale the last level rather than leaving
+          // holes if someone zooms further in.
+          maxNativeZoom: 18,
           maxZoom: 19,
           attribution:
-            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+            'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         }
+      ).addTo(map)
+
+      // Esri splits its Canvas basemaps in two: the base carries terrain and
+      // boundaries, the reference layer carries the place names, roads and
+      // interstate shields. Without this second layer the map loses every town
+      // label, which is most of why the tiles are here.
+      L.tileLayer(
+        isDark
+          ? 'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'
+          : 'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+        { maxNativeZoom: 18, maxZoom: 19, pane: 'overlayPane' }
       ).addTo(map)
 
       const label = (className: string, html: string, lat: number, lng: number) =>
